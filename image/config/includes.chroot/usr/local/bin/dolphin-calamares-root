@@ -28,7 +28,14 @@ fi
 export XDG_RUNTIME_DIR="$RUNTIME"
 export WAYLAND_DISPLAY="$WDISPLAY"
 [ -n "$XDISPLAY" ] && export DISPLAY="$XDISPLAY"
-# 先 Wayland 原生，连不上再退 XWayland（镜像里 xwayland 已装）。
-export QT_QPA_PLATFORM="wayland;xcb"
+# 先走 XWayland（xcb），连不上再退 Wayland 原生（镜像里 xwayland 已装）。
+# 为什么安装器必须跑在 XWayland 下（Alpha 12 布局修复）：Calamares
+# 键盘模块在选定布局时会调 setxkbmap 把新布局应用到当前会话——这条
+# 路径只对 X 会话有效；跑 Wayland 原生时 setxkbmap 改不到 labwc 的
+# 键位，安装器里输密码仍按美式解释，而装好的系统（登录屏/桌面）按
+# 选定布局解释，非美式布局用户装完登不进（Alpha 11/12 核心回归）。
+# 安装器跑在 XWayland 下时，setxkbmap 改的正是 XWayland 的键位，
+# 安装器收到的按键随之按选定布局解释，与装好系统两侧一致。
+export QT_QPA_PLATFORM="xcb;wayland"
 
 exec /usr/bin/calamares -stylesheet "$STYLE"

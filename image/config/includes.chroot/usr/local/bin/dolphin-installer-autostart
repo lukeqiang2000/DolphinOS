@@ -1,12 +1,29 @@
 #!/bin/sh
 # DolphinOS 安装器自启钩子（labwc autostart 调用）：布局重启后
 # 自动打开安装程序。/tmp/dolphin-installer-autostart 标记由
-# dolphin-calamares-root 的 prepare 模式在重启会话前放下；钩子
-# 见标记先删再拉起，保证只自启一次。dolphin-calamares 带
-# --skip-picker 启动：布局刚在重启前选定，不要再问一遍。
-# 标记不存在时（普通会话）静默退出。
+# dolphin-calamares-root 的 prepare 模式在重启会话前放下（属主为
+# 会话用户）；钩子见标记先删再拉起，保证只自启一次。
+# dolphin-calamares 带 --skip-picker 启动：布局刚在重启前选定，
+# 不要再问一遍。标记不存在时（普通会话）静默退出。
+#
+# 拉起方式（Alpha 12 首测教训）：不能用 autostart 里后台子进程
+# 直接拉——首测中那样拉起的安装器没有出现（子进程随 autostart
+# 进程组被回收/与会话注册竞态，无日志无从查起）。改经用户级
+# systemd 瞬态单元托管：脱离 autostart 进程树、晚 5 秒等会话
+# 组件（polkit 等）就绪，全程留日志到
+# /tmp/dolphin-installer-autostart.log；systemd-run 不可用时
+# 退回 setsid 脱离进程组直拉。
+LOG=/tmp/dolphin-installer-autostart.log
 if [ -f /tmp/dolphin-installer-autostart ]; then
     rm -f /tmp/dolphin-installer-autostart
-    (sleep 3; dolphin-calamares --skip-picker) >/dev/null 2>&1 &
+    printf '%s flag found, launching installer\n' "$(date '+%Y-%m-%d %H:%M:%S')" >> "$LOG" 2>/dev/null || true
+    if command -v systemd-run >/dev/null 2>&1; then
+        systemd-run --user --collect --unit=dolphin-installer-autostart \
+            /bin/sh -c 'sleep 5; exec /usr/local/bin/dolphin-calamares --skip-picker' \
+            >> "$LOG" 2>&1 || \
+            setsid /usr/local/bin/dolphin-calamares --skip-picker >> "$LOG" 2>&1 &
+    else
+        setsid /usr/local/bin/dolphin-calamares --skip-picker >> "$LOG" 2>&1 &
+    fi
 fi
 exit 0

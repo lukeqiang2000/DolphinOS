@@ -51,7 +51,12 @@ if [ "${1:-}" = "prepare" ]; then
     done
 
     touch /tmp/dolphin-session-restart /tmp/dolphin-installer-autostart
-    chmod 666 /tmp/dolphin-session-restart /tmp/dolphin-installer-autostart
+    # /tmp 带粘滞位：标记必须归会话用户所有，root 建的文件会话侧
+    # 删不掉（Alpha 12 首测实测：dolphin-session 的 rm 报
+    # Operation not permitted，标记残留会让后续会话重复触发）。
+    LIVE_UID=$(id -u user 2>/dev/null || echo 1000)
+    chown "$LIVE_UID" /tmp/dolphin-session-restart /tmp/dolphin-installer-autostart 2>/dev/null || true
+    chmod 644 /tmp/dolphin-session-restart /tmp/dolphin-installer-autostart
     printf '%s prepare layout=%s variant=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" \
         "$KB_LAYOUT" "$KB_VARIANT" >> /tmp/dolphin-installer-prepare.log 2>/dev/null || true
 

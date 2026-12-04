@@ -1,7 +1,19 @@
 #!/bin/sh
-# DolphinOS 安装程序启动器（用户态）：按当前系统主题给 Calamares 选
-# 样式表，再经 pkexec 拉起 root 包装（dolphin-calamares-root，自有
-# polkit 动作 org.dolphinos.calamares 免密放行，Live 会话无密码可过）。
+# DolphinOS 安装程序启动器（用户态）：先选键盘布局，再按当前系统
+# 主题给 Calamares 选样式表，经 pkexec 拉起 root 包装
+# （dolphin-calamares-root，自有 polkit 动作 org.dolphinos.calamares
+# 免密放行，Live 会话无密码可过）。
+#
+# 键盘布局（Alpha 12 核心修复）：labwc 键位在会话启动时由
+# XKB_DEFAULT_* 定死、运行时改不了（实测 setxkbmap 只影响 X
+# 客户端，root 也连不上本会话的 X 服务）。所以启动 Calamares 前
+# 先用 dolphin-kbselect 选布局：
+#   - 与当前会话布局相同 → 直接启动安装程序；
+#   - 不同 → 经 root 包装的 prepare 模式改写 /etc/default/keyboard
+#     并重启图形会话，新会话 autostart 自动以 --skip-picker 拉起
+#     本启动器。这样安装器从打开起就按所选布局收键，密码输入与
+#     装好系统（登录屏/桌面同读 /etc/default/keyboard）一致。
+# --skip-picker 由会话 autostart 在布局重启后使用，跳过重复选择。
 #
 # 主题真源：~/.config/dolphinos/settings.toml 的 theme 字段
 # （Dolphin|Metro|Fluent|Pixel，见 apps/dolphin-config）。读不到或
@@ -20,7 +32,31 @@ if [ -f "$CFG" ]; then
     esac
 fi
 
-# 显示环境三件套原样传给 root 包装（root 侧连不上会话合成器就没界面）：
-# 主题名、Wayland 显示名、会话运行目录、X 显示名（XWayland 兜底用）。
-exec pkexec /usr/local/bin/dolphin-calamares-root \
-    "$THEME" "${WAYLAND_DISPLAY:-wayland-0}" "${XDG_RUNTIME_DIR:-}" "${DISPLAY:-}"
+launch_installer() {
+    # 显示环境三件套原样传给 root 包装（root 侧连不上会话合成器就没界面）：
+    # 主题名、Wayland 显示名、会话运行目录、X 显示名。
+    exec pkexec /usr/local/bin/dolphin-calamares-root \
+        "$THEME" "${WAYLAND_DISPLAY:-wayland-0}" "${XDG_RUNTIME_DIR:-}" "${DISPLAY:-}"
+}
+
+if [ "${1:-}" != "--skip-picker" ] && command -v dolphin-kbselect >/dev/null 2>&1; then
+    CHOICE=$(dolphin-kbselect) || exit 0
+    KB_LAYOUT=$(printf '%s' "$CHOICE" | cut -f1)
+    KB_VARIANT=$(printf '%s' "$CHOICE" | cut -f2)
+    [ -n "$KB_LAYOUT" ] || exit 0
+
+    CUR_LAYOUT=""; CUR_VARIANT=""
+    if [ -r /etc/default/keyboard ]; then
+        CUR_LAYOUT=$(sed -n 's/^XKBLAYOUT=//p' /etc/default/keyboard | head -n 1 | tr -d "\"'")
+        CUR_VARIANT=$(sed -n 's/^XKBVARIANT=//p' /etc/default/keyboard | head -n 1 | tr -d "\"'")
+    fi
+
+    if [ "$KB_LAYOUT" != "$CUR_LAYOUT" ] || [ "$KB_VARIANT" != "$CUR_VARIANT" ]; then
+        # 布局有变：prepare 写配置并重启会话，新会话 autostart 会
+        # 以 --skip-picker 自动拉起本启动器，本进程随即退出即可。
+        pkexec /usr/local/bin/dolphin-calamares-root prepare "$KB_LAYOUT" "$KB_VARIANT"
+        exit 0
+    fi
+fi
+
+launch_installer

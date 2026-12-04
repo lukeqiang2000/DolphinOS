@@ -9,6 +9,61 @@
 #   $2 Wayland 显示名（如 wayland-0）
 #   $3 会话运行目录 XDG_RUNTIME_DIR（可空，空则按 Live 用户推断）
 #   $4 X 显示名（可空，XWayland 兜底用）
+#
+# prepare 模式（Alpha 12 安装器布局修复）：$1=prepare、$2=布局、
+# $3=变体（可空）时不启动 Calamares，只做三件事：把所选布局写进
+# Live 的 /etc/default/keyboard、在 /tmp 放会话重启与安装器自启
+# 两个标记、再延迟结束 labwc。dolphin-session 见标记会重读键盘
+# 配置重拉会话，新会话的 labwc 从启动起就用所选键位，autostart
+# 随即自动打开安装程序——安装器里输密码用的就是所选布局，与装好
+# 系统（登录屏/桌面同读 /etc/default/keyboard）两侧一致。
+# 为什么不用 setxkbmap/XWayland：实测该会话的 X 服务只认会话用户
+# 本人，root 连不上；且 setxkbmap 只改 X 客户端键位，Wayland 原生
+# 的 Calamares 不跟随。labwc 键位只能在会话启动时经 XKB_DEFAULT_*
+# 定下，故走「写配置＋重启会话」这条与登录屏/桌面相同的既有路径。
+if [ "${1:-}" = "prepare" ]; then
+    KB_LAYOUT="${2:-}"
+    KB_VARIANT="${3:-}"
+    case "$KB_LAYOUT" in
+        ''|*[!A-Za-z0-9_-]*) echo "prepare: 布局名非法" >&2; exit 2 ;;
+    esac
+    case "$KB_VARIANT" in
+        *[!A-Za-z0-9_+-]*) echo "prepare: 变体名非法" >&2; exit 2 ;;
+    esac
+    [ "${#KB_LAYOUT}" -le 32 ] || { echo "prepare: 布局名过长" >&2; exit 2; }
+    [ "${#KB_VARIANT}" -le 32 ] || { echo "prepare: 变体名过长" >&2; exit 2; }
+
+    KBD_FILE=/etc/default/keyboard
+    mkdir -p /etc/default
+    if [ ! -f "$KBD_FILE" ]; then
+        printf '%s\n' '# KEYBOARD CONFIGURATION FILE' '' \
+            "# 由 dolphin-calamares-root prepare 按安装器所选布局写入" \
+            > "$KBD_FILE"
+    fi
+    for kv in "XKBMODEL=pc105" "XKBLAYOUT=$KB_LAYOUT" \
+              "XKBVARIANT=$KB_VARIANT" "XKBOPTIONS="; do
+        k=${kv%%=*}; v=${kv#*=}
+        if grep -q "^$k=" "$KBD_FILE"; then
+            sed -i "s|^$k=.*|$k=\"$v\"|" "$KBD_FILE"
+        else
+            echo "$k=\"$v\"" >> "$KBD_FILE"
+        fi
+    done
+
+    touch /tmp/dolphin-session-restart /tmp/dolphin-installer-autostart
+    chmod 666 /tmp/dolphin-session-restart /tmp/dolphin-installer-autostart
+    printf '%s prepare layout=%s variant=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" \
+        "$KB_LAYOUT" "$KB_VARIANT" >> /tmp/dolphin-installer-prepare.log 2>/dev/null || true
+
+    # 延迟 2 秒结束 labwc（给 pkexec 与启动器留出退出时间）；用
+    # systemd 瞬态单元托管，不随会话进程树一起被回收。
+    systemd-run --collect --on-active=2 \
+        --unit="dolphin-layout-restart-$$" \
+        /bin/sh -c 'pkill -TERM -x labwc' 2>/dev/null || \
+        setsid sh -c 'sleep 2; pkill -TERM -x labwc' >/dev/null 2>&1 &
+    exit 0
+fi
+
 THEME="${1:-dolphin}"
 WDISPLAY="${2:-wayland-0}"
 RUNTIME="${3:-}"
@@ -28,14 +83,10 @@ fi
 export XDG_RUNTIME_DIR="$RUNTIME"
 export WAYLAND_DISPLAY="$WDISPLAY"
 [ -n "$XDISPLAY" ] && export DISPLAY="$XDISPLAY"
-# 先走 XWayland（xcb），连不上再退 Wayland 原生（镜像里 xwayland 已装）。
-# 为什么安装器必须跑在 XWayland 下（Alpha 12 布局修复）：Calamares
-# 键盘模块在选定布局时会调 setxkbmap 把新布局应用到当前会话——这条
-# 路径只对 X 会话有效；跑 Wayland 原生时 setxkbmap 改不到 labwc 的
-# 键位，安装器里输密码仍按美式解释，而装好的系统（登录屏/桌面）按
-# 选定布局解释，非美式布局用户装完登不进（Alpha 11/12 核心回归）。
-# 安装器跑在 XWayland 下时，setxkbmap 改的正是 XWayland 的键位，
-# 安装器收到的按键随之按选定布局解释，与装好系统两侧一致。
-export QT_QPA_PLATFORM="xcb;wayland"
+# Wayland 原生优先：安装器直接连会话合成器。键位一致性由上面的
+# prepare 模式在安装器启动前保证（会话本身已按所选布局运行），
+# 不再指望 Calamares 运行中调 setxkbmap 改会话键位——实测 root
+# 连不上该会话的 X 服务、且 setxkbmap 影响不到 Wayland 客户端。
+export QT_QPA_PLATFORM="wayland;xcb"
 
 exec /usr/bin/calamares -stylesheet "$STYLE"

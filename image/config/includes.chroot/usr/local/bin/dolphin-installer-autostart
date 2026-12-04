@@ -1,0 +1,12 @@
+#!/bin/sh
+# DolphinOS 安装器自启钩子（labwc autostart 调用）：布局重启后
+# 自动打开安装程序。/tmp/dolphin-installer-autostart 标记由
+# dolphin-calamares-root 的 prepare 模式在重启会话前放下；钩子
+# 见标记先删再拉起，保证只自启一次。dolphin-calamares 带
+# --skip-picker 启动：布局刚在重启前选定，不要再问一遍。
+# 标记不存在时（普通会话）静默退出。
+if [ -f /tmp/dolphin-installer-autostart ]; then
+    rm -f /tmp/dolphin-installer-autostart
+    (sleep 3; dolphin-calamares --skip-picker) >/dev/null 2>&1 &
+fi
+exit 0

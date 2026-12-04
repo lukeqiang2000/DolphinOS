@@ -26,7 +26,7 @@ fi
 # dolphin-output-setup 是 Alpha 10 的 autostart 输出收敛脚本；
 # dolphin-calamares* 是 Alpha 11 的 Calamares 安装入口三件
 # （启动器/root 包装/装盘收尾），一并校验
-for script in dolphin-greeter-session dolphin-shell-launcher dolphin-output-setup dolphin-calamares dolphin-calamares-root dolphin-calamares-finalize; do
+for script in dolphin-greeter-session dolphin-shell-launcher dolphin-output-setup dolphin-calamares dolphin-calamares-root dolphin-calamares-finalize dolphin-installer-autostart; do
     if [ -f "/usr/local/bin/$script" ]; then
         chmod +x "/usr/local/bin/$script" || true
     else
@@ -35,7 +35,7 @@ for script in dolphin-greeter-session dolphin-shell-launcher dolphin-output-setu
 done
 
 # 自研二进制由 CI 在构建 ISO 前注入 includes.chroot/usr/bin，缺失时明确警告
-for bin in dolphin-greeter dolphin-shell dolphin-settings dolphin-files dolphin-terminal dolphin-browser dolphin-player dolphin-photos dolphin-oobe; do
+for bin in dolphin-greeter dolphin-shell dolphin-settings dolphin-files dolphin-terminal dolphin-browser dolphin-player dolphin-photos dolphin-oobe dolphin-kbselect; do
     if [ -f "/usr/bin/$bin" ]; then
         chmod +x "/usr/bin/$bin" || true
     else

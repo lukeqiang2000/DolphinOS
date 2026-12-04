@@ -1,0 +1,16 @@
+[package]
+name = "dolphin-kbselect"
+version = "0.1.0"
+edition = "2021"
+description = "DolphinOS 键盘布局选择器（Slint）：安装程序启动前选定布局，结果经标准输出交给 dolphin-calamares 启动器"
+license = "MIT"
+
+[[bin]]
+name = "dolphin-kbselect"
+path = "src/main.rs"
+
+[dependencies]
+slint = "1"
+
+[build-dependencies]
+slint-build = "1"

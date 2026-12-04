@@ -1,0 +1,169 @@
+// DolphinOS 键盘布局选择器：安装程序（Calamares）启动前由
+// dolphin-calamares 启动器拉起。左侧布局列表（可搜索），右侧变体
+// 列表（第一项恒为 Default＝空变体）。确认后主程序把
+// 「布局<TAB>变体」打印到标准输出并以 0 退出；取消以 1 退出。
+//
+// 为什么需要它：labwc 的键位在会话启动时由 XKB_DEFAULT_* 定死、
+// 运行时改不了（setxkbmap 只影响 X 客户端，实测 Wayland 应用不跟随）。
+// 所以布局必须在安装器会话开始之前选好：启动器据选择结果改写
+// /etc/default/keyboard 并重启图形会话，新会话的安装器从一开始就
+// 按所选布局收键，密码输入与装好系统（登录屏/桌面同读该文件）一致。
+
+import { Button, LineEdit, ListView } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    in property <[string]> layout-items: [];
+    in property <[string]> variant-items: [];
+    in-out property <int> layout-index: -1;
+    in-out property <int> variant-index: 0;
+    in-out property <string> status-text: "";
+
+    callback layout-picked(int);
+    callback variant-picked(int);
+    callback search-edited(string);
+    callback confirm();
+    callback cancel();
+
+    title: "选择键盘布局 · Keyboard Layout";
+    preferred-width: 740px;
+    preferred-height: 580px;
+    background: #0f172a;
+
+    VerticalLayout {
+        // 顶栏
+        Rectangle {
+            height: 56px;
+            background: #131f38;
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 12px;
+
+                Image {
+                    source: @image-url("dolphin.png");
+                    width: 39px;
+                    height: 26px;
+                    image-fit: contain;
+                    y: 15px;
+                }
+
+                Text {
+                    text: "选择键盘布局 · Keyboard Layout";
+                    color: #f8fafc;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+
+            Text {
+                text: "安装程序里输入的密码将按所选布局解释。选定后桌面会话会重启一次，并自动打开安装程序。\nYour installer password will be typed with the selected layout. The desktop session restarts once and reopens the installer.";
+                color: #94a3b8;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+
+            LineEdit {
+                placeholder-text: "搜索布局 · Search layouts";
+                edited(text) => { root.search-edited(text); }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+
+                VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: "布局 · Layout";
+                        color: #cbd5e1;
+                        font-size: 13px;
+                    }
+
+                    ListView {
+                        for item[idx] in root.layout-items: Rectangle {
+                            height: 34px;
+                            background: idx == root.layout-index ? #334155 : #1e293b;
+                            border-radius: 8px;
+                            border-width: idx == root.layout-index ? 1px : 0px;
+                            border-color: #6366f1;
+
+                            Text {
+                                x: 12px;
+                                text: item;
+                                color: #f1f5f9;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+
+                            TouchArea {
+                                clicked => { root.layout-picked(idx); }
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    width: 240px;
+                    spacing: 6px;
+                    Text {
+                        text: "变体 · Variant";
+                        color: #cbd5e1;
+                        font-size: 13px;
+                    }
+
+                    ListView {
+                        for item[idx] in root.variant-items: Rectangle {
+                            height: 34px;
+                            background: idx == root.variant-index ? #334155 : #1e293b;
+                            border-radius: 8px;
+                            border-width: idx == root.variant-index ? 1px : 0px;
+                            border-color: #6366f1;
+
+                            Text {
+                                x: 12px;
+                                text: item;
+                                color: #f1f5f9;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+
+                            TouchArea {
+                                clicked => { root.variant-picked(idx); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 12px;
+
+                Text {
+                    text: root.status-text;
+                    color: #94a3b8;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {}
+
+                Button {
+                    text: "取消 · Cancel";
+                    clicked => { root.cancel(); }
+                }
+
+                Button {
+                    text: "使用此布局 · Use this layout";
+                    primary: true;
+                    enabled: root.layout-index >= 0;
+                    clicked => { root.confirm(); }
+                }
+            }
+        }
+    }
+}

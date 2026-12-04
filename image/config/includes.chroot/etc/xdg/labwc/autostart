@@ -13,6 +13,9 @@
 /usr/local/bin/dolphin-shell-launcher &
 # 3) 心跳：autostart 跑完写就绪标记，tty 里可查。
 date '+%Y-%m-%d %H:%M:%S autostart done' > /tmp/dolphin-desktop-ready
+# 3.5) 安装器自启（Alpha 12）：为应用新键盘布局重启会话后，自动
+#    打开安装程序（标记在时才动作，普通会话无操作）。
+/usr/local/bin/dolphin-installer-autostart
 # 4) 首次设置向导（Alpha 10）：还没完成过向导就自动弹出。Live 的主目录
 #    不落盘、每次开机都会弹（正合「Live 启动后自动弹导向」的定案）；
 #    装盘系统只在新用户第一次登录时弹，向导完成写入 oobe_done 后

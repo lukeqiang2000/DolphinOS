@@ -31,7 +31,7 @@ cargo build --release
 
 BIN_DIR=/work/image/config/includes.chroot/usr/bin
 mkdir -p "$BIN_DIR"
-APPS="dolphin-shell dolphin-settings dolphin-greeter dolphin-files dolphin-terminal dolphin-browser dolphin-player dolphin-photos dolphin-oobe"
+APPS="dolphin-shell dolphin-settings dolphin-greeter dolphin-files dolphin-terminal dolphin-browser dolphin-player dolphin-photos dolphin-oobe dolphin-kbselect"
 for b in $APPS; do
     strip "target/release/$b"
     cp "target/release/$b" "$BIN_DIR/$b"

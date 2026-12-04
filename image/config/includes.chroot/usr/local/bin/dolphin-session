@@ -16,6 +16,14 @@
 #   2. 若 labwc 运行不足 10 秒且以非 0 状态码退出，判定为启动失败，
 #      改用 WLR_RENDERER=pixman 再启动一次；
 #   3. 正常会话（用户登出才退出、或退出码为 0）不触发重试，直接透传退出码。
+#   4. 例外（Alpha 12 安装器布局修复）：/tmp/dolphin-session-restart
+#      标记在时，先删标记再整脚本重跑一遍。labwc 的键位在它启动时
+#      由 XKB_DEFAULT_* 定死、运行时改不了，安装程序选布局只能靠
+#      「改写 /etc/default/keyboard → 重启图形会话」实现：安装器
+#      root 包装的 prepare 模式写好新布局与本标记后结束 labwc，
+#      本脚本随即重读键盘配置、以新键位把会话拉回来，autostart
+#      再自动打开安装程序。标记只由 prepare 模式创建，正常登出
+#      不受影响。
 # 两次尝试的起止时间、运行时长与退出码都写到 /tmp/dolphin-session.log，
 # labwc 自身的 stdout/stderr 追加写到 /tmp/labwc.log，
 # 便于事后在 Live 系统里排查会话起不来的原因。
@@ -59,6 +67,14 @@ rc=$?
 end_ts=$(date +%s)
 elapsed=$((end_ts - start_ts))
 log_msg "dolphin-session: first attempt exited: rc=$rc elapsed=${elapsed}s"
+
+# 布局重启（见文件头逻辑 4）：标记先删后重跑，防止 labwc 再次异常
+# 退出时无限循环——重跑后若再失败，走下面既有的 pixman/退出路径。
+if [ -f /tmp/dolphin-session-restart ]; then
+    rm -f /tmp/dolphin-session-restart
+    log_msg "dolphin-session: layout restart flag present, re-exec to apply new keyboard layout"
+    exec /usr/local/bin/dolphin-session "$@"
+fi
 
 if [ "$rc" -eq 0 ] || [ "$elapsed" -ge 10 ]; then
     # 正常退出，或已稳定运行过一段时间后才退出：不重试，透传退出码

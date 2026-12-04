@@ -16,10 +16,10 @@ windowPlacement: center
 strings:
     productName: "DolphinOS"
     shortProductName: "DolphinOS"
-    version: "9.0 Alpha 11"
-    shortVersion: "Alpha 11"
-    versionedName: "DolphinOS 9.0 Alpha 11"
-    shortVersionedName: "DolphinOS Alpha 11"
+    version: "9.0 Alpha 12"
+    shortVersion: "Alpha 12"
+    versionedName: "DolphinOS 9.0 Alpha 12"
+    shortVersionedName: "DolphinOS Alpha 12"
     bootloaderEntryName: "DolphinOS"
 
 sidebar: widget

@@ -5,21 +5,22 @@
 # （仓库根 assets/dolphin-logo.svg，用户 2026-11-18 提供、令全系统
 # 换用）。硬规则：海豚本体的路径/比例/配色一律原样，只许等比缩放与
 # 栅格化；官方 SVG 仅去掉了一层独立的白色背景 rect（让背景透明），
-# 本体零改动。本生成器只做：栅格化、整图平移/合成、以及在海豚之外
-# 添加水花/文字等独立元素，绝不重绘海豚本体。
+# 本体零改动。本生成器只做：栅格化与整图平移/合成，绝不重绘海豚本体。
 #
 # 产出：
 #   1. image/config/bootloaders/splash.svg
-#      —— GRUB 菜单背景：品牌蓝渐变 + 内嵌官方标志栅格图（data URI）
-#         + DolphinOS/ALPHA 字样；live-build 转 800x600 splash.png。
+#      —— GRUB 菜单背景：纯黑底 + 居中官方标志栅格图（data URI），
+#         无渐变、无文字（2026-12-03 用户定：开机画面纯黑底只留
+#         中间一个 logo）；live-build 转 800x600 splash.png。
 #   2. image/config/bootloaders/grub-pc/live-theme/select_*.png
 #      —— GRUB 主题选中项九宫格切片（Dolphin 蓝圆角条，与海豚无关）。
 #   3. image/config/includes.chroot/usr/share/plymouth/themes/dolphin/
-#      animation-XXXX.png 与 throbber-XXXX.png（同一批帧、两组名字）
-#      —— Plymouth two-step 主题 12 帧：官方海豚沿跃起弧线上下运动
-#         （整图平移，本体零改动），低点时下方水花环扩散；无加载条。
-#         script 插件在 plymouth 26.134.222 里必崩（见 ALPHA10-REPORT.md），
-#         故动画走 two-step 的帧序列实现。
+#      animation-0001.png 与 throbber-0001.png（同一张静态图、两组名字）
+#      —— Plymouth two-step 主题：纯黑底 + 居中官方标志，无动画、
+#         无加载条（2026-12-03 用户定：去掉开机动画与蓝色渐变）。
+#         two-step 按 animation-%04d / throbber-%04d 取帧，只给 1 帧
+#         即静态显示。script 插件在 plymouth 26.134.222 里必崩
+#         （见 ALPHA10-REPORT.md），故仍走 two-step 实现。
 #   4. apps/{shell,greeter,oobe}/ui/dolphin.png
 #      —— 三个自研应用的品牌图（顶栏海豚按钮/登录屏/向导），512px 宽。
 #
@@ -28,12 +29,11 @@
 
 import base64
 import io
-import math
 import os
 import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IMAGE_DIR = os.path.dirname(HERE)  # .../image
@@ -48,13 +48,7 @@ APP_UI_DIRS = [
     os.path.join(REPO_DIR, "apps", app, "ui") for app in ("shell", "greeter", "oobe")
 ]
 
-FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FONT_REGULAR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-
-TITLE = (255, 255, 255)
-SUBTITLE = (169, 204, 255)
-ACCENT = (19, 112, 243)  # Dolphin 蓝 #1370f3
-SPLASH_RING = (168, 208, 255)  # 水花浅蓝
+ACCENT = (19, 112, 243)  # Dolphin 蓝 #1370f3（GRUB 选中条用）
 
 
 def load_logo_png(width):
@@ -82,33 +76,16 @@ def write_splash_svg():
     buf = io.BytesIO()
     logo.save(buf, format="PNG", optimize=True)
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    # 纯黑底、只留正中一个官方标志（2026-12-03 定案）：无渐变、无光晕、
+    # 无文字、无波浪线。标志 400x267 居中：x=(800-400)/2，y=(600-267)/2≈166。
     svg = f"""<?xml version="1.0" encoding="UTF-8"?>
 <!-- DolphinOS 引导菜单背景（live-build 自动转 PNG：GRUB 800x600 / syslinux 640x480）
      由 image/boot-assets/generate.py 生成，请勿手改本文件，改生成器后重跑。
-     海豚为用户提供的官方标志（assets/dolphin-logo.svg）栅格化内嵌，本体零改动。 -->
+     海豚为用户提供的官方标志（assets/dolphin-logo.svg）栅格化内嵌，本体零改动。
+     画面口径（2026-12-03 定案）：纯黑底，只留正中一个 logo，无渐变/文字/装饰。 -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="800" height="600" viewBox="0 0 800 600">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0d63d8"/>
-      <stop offset="0.45" stop-color="#0b4da8"/>
-      <stop offset="1" stop-color="#05224d"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="800" height="600" fill="url(#bg)"/>
-  <ellipse cx="400" cy="165" rx="330" ry="170" fill="url(#glow)"/>
-  <image x="200" y="30" width="400" height="267" xlink:href="data:image/png;base64,{b64}"/>
-  <text x="400" y="356" text-anchor="middle" font-family="DejaVu Sans"
-        font-weight="bold" font-size="44" letter-spacing="1" fill="#ffffff">DolphinOS</text>
-  <text x="400" y="388" text-anchor="middle" font-family="DejaVu Sans"
-        font-size="17" letter-spacing="6" fill="#a9ccff">ALPHA</text>
-  <path d="M250 522 C300 508 340 536 390 522 S480 508 530 522" fill="none"
-        stroke="#7db4ff" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
-  <path d="M300 545 C335 535 365 555 400 545 S465 535 500 545" fill="none"
-        stroke="#7db4ff" stroke-opacity="0.25" stroke-width="3" stroke-linecap="round"/>
+  <rect width="800" height="600" fill="#000000"/>
+  <image x="200" y="166" width="400" height="267" xlink:href="data:image/png;base64,{b64}"/>
 </svg>
 """
     os.makedirs(os.path.dirname(SPLASH_SVG), exist_ok=True)
@@ -136,54 +113,29 @@ def write_select_pixmaps():
 
 
 # ---------------------------------------------------------------------------
-# 3) Plymouth 动画帧（1024x640 透明底，12 帧循环）
-#    官方海豚整图沿跃起弧线平移（本体零改动）；低点时下方水花环扩散、
-#    水滴扬起（独立元素）。two-step 主题把帧居中显示在品牌蓝渐变上。
+# 3) Plymouth 静态图（1024x640 透明底，单帧）
+#    2026-12-03 定案：去掉开机动画，纯黑底只留正中一个官方标志。
+#    帧本身透明（只含居中标志本体，像素零改动），黑底由 dolphin.plymouth
+#    的 BackgroundStartColor/BackgroundEndColor=0x000000 提供；two-step
+#    按 animation-%04d / throbber-%04d 取帧，只写 0001 一帧即静态显示。
 # ---------------------------------------------------------------------------
-def write_frames(count=12):
+def write_frames():
     os.makedirs(PLYMOUTH_DIR, exist_ok=True)
     logo = load_logo_png(620)  # 620x413
-    title_font = ImageFont.truetype(FONT_BOLD, 58)
-    sub_font = ImageFont.truetype(FONT_REGULAR, 25)
-    cx = 512
-    base_cy = 262  # 海豚中心基准高度
-    water_y = 486  # 水面线（水花环中心）
-    for i in range(count):
-        phase = 2 * math.pi * i / count
-        # 跃起弧线：i=3 最高（dy=-30），i=9 最低（dy=+30）
-        dy = round(-30 * math.sin(phase))
-        cy = base_cy + dy
-        low = (dy + 30) / 60.0  # 0=最高点，1=最低点
-        frame = Image.new("RGBA", (1024, 640), (0, 0, 0, 0))
-        d = ImageDraw.Draw(frame)
-        # 水花：椭圆环（低点时更宽更亮）+ 两侧水滴（低点时扬得更高）
-        rx = 150 + 95 * low
-        ry = 13 + 7 * low
-        alpha = int(70 + 150 * low)
-        d.ellipse([cx - rx, water_y - ry, cx + rx, water_y + ry],
-                  outline=SPLASH_RING + (alpha,), width=3)
-        rx2 = rx * 0.62
-        d.ellipse([cx - rx2, water_y - ry * 0.6, cx + rx2, water_y + ry * 0.6],
-                  outline=SPLASH_RING + (max(30, alpha - 70),), width=2)
-        for k, off in enumerate((-150, -95, 95, 150)):
-            lift = (8 + 22 * low) * (1.0 if k % 2 == 0 else 0.7)
-            r = 4.5 - (k % 2)
-            dxp = off * (0.8 + 0.35 * low)
-            d.ellipse([cx + dxp - r, water_y - lift - r, cx + dxp + r, water_y - lift + r],
-                      fill=SPLASH_RING + (alpha,))
-        # 海豚本体：整图平移贴入，像素零改动
-        frame.alpha_composite(logo, (cx - logo.width // 2, cy - logo.height // 2))
-        d = ImageDraw.Draw(frame)
-        d.text((512, 540), "DolphinOS", font=title_font, anchor="mm",
-               fill=TITLE + (235,))
-        d.text((512, 592), "A L P H A", font=sub_font, anchor="mm",
-               fill=SUBTITLE + (225,))
-        # two-step 主题按 animation-%04d / throbber-%04d 两组名字取帧，
-        # 同一批帧写两份（序号从 1 起）。
-        for prefix in ("animation", "throbber"):
-            path = os.path.join(PLYMOUTH_DIR, f"{prefix}-{i + 1:04d}.png")
-            frame.save(path, optimize=True)
-            print(f"{prefix}-{i + 1:04d}.png:", os.path.getsize(path), "bytes")
+    frame = Image.new("RGBA", (1024, 640), (0, 0, 0, 0))
+    # 标志居中：x=(1024-620)/2，y=(640-413)/2
+    frame.alpha_composite(logo, (512 - logo.width // 2, 320 - logo.height // 2))
+    for prefix in ("animation", "throbber"):
+        path = os.path.join(PLYMOUTH_DIR, f"{prefix}-0001.png")
+        frame.save(path, optimize=True)
+        print(f"{prefix}-0001.png:", os.path.getsize(path), "bytes")
+    # 清掉旧动画帧（0002 起）：只留单帧，避免 two-step 继续播旧动画。
+    for prefix in ("animation", "throbber"):
+        for i in range(2, 100):
+            stale = os.path.join(PLYMOUTH_DIR, f"{prefix}-{i:04d}.png")
+            if os.path.exists(stale):
+                os.remove(stale)
+                print("removed stale frame:", stale)
 
 
 # ---------------------------------------------------------------------------

@@ -1,20 +1,49 @@
 // DolphinOS 设置：主题 / 打开动画 / 语言 / 隐私。改动即时保存到 ~/.config/dolphinos/settings.toml。
+//
+// 界面布局（2026-12-03 按 GNOME Settings 的设计语言优化）：
+// 左侧分类导航栏（图标块 + 分类名，选中项高亮），右侧内容区按页
+// 显示：大号页标题 + 分组卡片（圆角卡片内一行行选项，行间细分隔
+// 线，单选项右侧圆点指示、开关项右侧滑动开关）。只学布局与层级
+// 语言，图标块为本项目自有色块 + 字形，不用 GNOME 的图标素材。
+// 对外属性与回调与旧版完全一致，main.rs / logic.rs 无需改动。
 
 import { ScrollView } from "std-widgets.slint";
 
-component OptionRow inherits Rectangle {
+// 左侧导航项：色块字形 + 分类名，选中高亮。
+component NavItem inherits Rectangle {
     in property <string> label;
+    in property <string> glyph;
+    in property <color> glyph-bg;
     in property <bool> selected;
-    in property <color> accent-col;
     callback picked();
 
-    height: 40px;
+    height: 38px;
     border-radius: 8px;
-    background: root.selected ? root.accent-col : #2a2f36;
+    background: root.selected ? #2c3646 : (touch.has-hover ? #262a31 : transparent);
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 6px;
+                background: root.glyph-bg;
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.glyph;
+                    color: #ffffff;
+                    font-size: 13px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
         Text {
             text: root.label;
             color: #ffffff;
@@ -22,45 +51,117 @@ component OptionRow inherits Rectangle {
             vertical-alignment: center;
         }
         Rectangle {}
+    }
+
+    touch := TouchArea { clicked => { root.picked(); } }
+}
+
+// 单选行（卡片内）：左侧名称，右侧圆点单选指示。
+component OptionRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback picked();
+
+    height: 46px;
+    background: touch.has-hover ? #282c33 : transparent;
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
         Text {
-            text: root.selected ? "●" : "○";
+            text: root.label;
             color: #ffffff;
             font-size: 14px;
             vertical-alignment: center;
         }
+        Rectangle {}
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                border-width: 2px;
+                border-color: root.selected ? #1370f3 : #5a626c;
+                background: transparent;
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 10px;
+                            height: 10px;
+                            border-radius: 5px;
+                            background: root.selected ? #1370f3 : transparent;
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    TouchArea { clicked => { root.picked(); } }
+    touch := TouchArea { clicked => { root.picked(); } }
 }
 
+// 开关行（卡片内）：左侧名称 + 说明，右侧滑动开关。
 component ToggleRow inherits Rectangle {
     in property <string> label;
     in property <string> hint;
     in property <bool> on;
     callback toggled();
 
-    height: 52px;
-    border-radius: 8px;
-    background: #2a2f36;
+    height: 58px;
+    background: touch.has-hover ? #282c33 : transparent;
 
     HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 12px;
         VerticalLayout {
             alignment: center;
             Text { text: root.label; color: #ffffff; font-size: 14px; }
-            Text { text: root.hint; color: #9aa4ae; font-size: 11px; }
+            Text { text: root.hint; color: #9aa4ae; font-size: 11px; wrap: word-wrap; }
         }
         Rectangle {}
-        Text {
-            text: root.on ? "已开" : "已关";
-            color: root.on ? #7dd3a8 : #9aa4ae;
-            font-size: 13px;
-            vertical-alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 46px;
+                height: 24px;
+                border-radius: 12px;
+                background: root.on ? #1370f3 : #3a3f46;
+                Rectangle {
+                    width: 18px;
+                    height: 18px;
+                    border-radius: 9px;
+                    background: #ffffff;
+                    y: 3px;
+                    x: root.on ? 25px : 3px;
+                    animate x { duration: 150ms; easing: ease-in-out; }
+                }
+            }
         }
     }
 
-    TouchArea { clicked => { root.toggled(); } }
+    touch := TouchArea { clicked => { root.toggled(); } }
+}
+
+// 卡片内行间分隔线（左侧缩进，与行文字对齐）。
+component RowDivider inherits Rectangle {
+    height: 1px;
+    Rectangle {
+        x: 14px;
+        width: parent.width - 14px;
+        height: 1px;
+        background: #30343b;
+    }
+}
+
+// 分组小标题。
+component GroupTitle inherits Text {
+    color: #c8d2dc;
+    font-size: 13px;
+    font-weight: 600;
 }
 
 export component AppWindow inherits Window {
@@ -71,6 +172,8 @@ export component AppWindow inherits Window {
     in-out property <bool> crash-reports: false;
     in property <string> config-path: "";
     in property <string> status-text: "";
+    // 当前分类页：0 外观 / 1 语言 / 2 隐私 / 3 关于（纯界面状态，不落盘）。
+    in-out property <int> page: 0;
 
     callback theme-picked(int);
     callback animation-picked(int);
@@ -79,50 +182,241 @@ export component AppWindow inherits Window {
     callback toggle-crash();
 
     title: "DolphinOS 设置";
-    preferred-width: 720px;
+    preferred-width: 900px;
     preferred-height: 640px;
     background: #17191d;
 
-    ScrollView {
-        VerticalLayout {
-            padding: 20px;
-            spacing: 10px;
-            alignment: start;
-
-            Text { text: "设置"; color: #ffffff; font-size: 22px; }
-            Text { text: "配置文件：" + root.config-path; color: #9aa4ae; font-size: 11px; }
-
-            Text { text: "主题（整套形态皮肤）"; color: #c8d2dc; font-size: 15px; }
-            OptionRow { label: "Dolphin（默认）"; selected: root.theme-index == 0; accent-col: #1370f3; picked => { root.theme-picked(0); } }
-            OptionRow { label: "Metro（仿 Windows 8）"; selected: root.theme-index == 1; accent-col: #1370f3; picked => { root.theme-picked(1); } }
-            OptionRow { label: "Fluent（仿 Windows 10）"; selected: root.theme-index == 2; accent-col: #1370f3; picked => { root.theme-picked(2); } }
-            OptionRow { label: "Pixel（仿 Google Pixel）"; selected: root.theme-index == 3; accent-col: #1370f3; picked => { root.theme-picked(3); } }
-
-            Text { text: "打开动画"; color: #c8d2dc; font-size: 15px; }
-            OptionRow { label: "翻转打开"; selected: root.animation-index == 0; accent-col: #1370f3; picked => { root.animation-picked(0); } }
-            OptionRow { label: "弹入打开"; selected: root.animation-index == 1; accent-col: #1370f3; picked => { root.animation-picked(1); } }
-            OptionRow { label: "无动画"; selected: root.animation-index == 2; accent-col: #1370f3; picked => { root.animation-picked(2); } }
-
-            Text { text: "语言"; color: #c8d2dc; font-size: 15px; }
-            OptionRow { label: "简体中文"; selected: root.language-index == 0; accent-col: #1370f3; picked => { root.language-picked(0); } }
-            OptionRow { label: "English"; selected: root.language-index == 1; accent-col: #1370f3; picked => { root.language-picked(1); } }
-
-            Text { text: "隐私"; color: #c8d2dc; font-size: 15px; }
-            ToggleRow { label: "匿名使用统计"; hint: "默认关。开启后仅发送匿名统计，不含个人文件。"; on: root.telemetry; toggled => { root.toggle-telemetry(); } }
-            ToggleRow { label: "崩溃报告上传"; hint: "默认关。开启后崩溃时上传报告帮助改进。"; on: root.crash-reports; toggled => { root.toggle-crash(); } }
-
-            Text { text: "更新"; color: #c8d2dc; font-size: 15px; }
-            Text {
-                text: "日常小更新走 apt，整版大升级走 DolphinOS 升级通道（alpha/beta/stable）；在本系统里请用系统更新工具检查，此页仅记录设置。";
-                color: #9aa4ae;
-                font-size: 12px;
-                wrap: word-wrap;
+    HorizontalLayout {
+        // ---- 左侧分类导航 ----
+        Rectangle {
+            width: 264px;
+            background: #1f2227;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 4px;
+                alignment: start;
+                Text {
+                    text: "设置";
+                    color: #ffffff;
+                    font-size: 17px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "DolphinOS";
+                    color: #9aa4ae;
+                    font-size: 11px;
+                }
+                Rectangle { height: 10px; }
+                NavItem {
+                    label: "外观";
+                    glyph: "外";
+                    glyph-bg: #1370f3;
+                    selected: root.page == 0;
+                    picked => { root.page = 0; }
+                }
+                NavItem {
+                    label: "语言";
+                    glyph: "语";
+                    glyph-bg: #7c5cd6;
+                    selected: root.page == 1;
+                    picked => { root.page = 1; }
+                }
+                NavItem {
+                    label: "隐私";
+                    glyph: "隐";
+                    glyph-bg: #2f9e6e;
+                    selected: root.page == 2;
+                    picked => { root.page = 2; }
+                }
+                NavItem {
+                    label: "关于";
+                    glyph: "i";
+                    glyph-bg: #707a86;
+                    selected: root.page == 3;
+                    picked => { root.page = 3; }
+                }
             }
+        }
+        Rectangle { width: 1px; background: #2c3036; }
 
-            if root.status-text != "": Text {
-                text: root.status-text;
-                color: #7dd3a8;
-                font-size: 12px;
+        // ---- 右侧内容区 ----
+        Rectangle {
+            background: #17191d;
+            VerticalLayout {
+                ScrollView {
+                    VerticalLayout {
+                        padding: 28px;
+                        spacing: 10px;
+                        alignment: start;
+
+                        // ===== 外观页 =====
+                        if root.page == 0: VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Text { text: "外观"; color: #ffffff; font-size: 24px; font-weight: 700; }
+                            Text {
+                                text: "整套形态皮肤与窗口打开动画，改动即时保存。";
+                                color: #9aa4ae;
+                                font-size: 13px;
+                            }
+                            Rectangle { height: 6px; }
+                            GroupTitle { text: "主题"; }
+                            Rectangle {
+                                border-radius: 12px;
+                                background: #23262c;
+                                border-width: 1px;
+                                border-color: #30343b;
+                                clip: true;
+                                VerticalLayout {
+                                    OptionRow { label: "Dolphin（默认）"; selected: root.theme-index == 0; picked => { root.theme-picked(0); } }
+                                    RowDivider {}
+                                    OptionRow { label: "Metro（仿 Windows 8）"; selected: root.theme-index == 1; picked => { root.theme-picked(1); } }
+                                    RowDivider {}
+                                    OptionRow { label: "Fluent（仿 Windows 10）"; selected: root.theme-index == 2; picked => { root.theme-picked(2); } }
+                                    RowDivider {}
+                                    OptionRow { label: "Pixel（仿 Google Pixel）"; selected: root.theme-index == 3; picked => { root.theme-picked(3); } }
+                                }
+                            }
+                            Rectangle { height: 4px; }
+                            GroupTitle { text: "打开动画"; }
+                            Rectangle {
+                                border-radius: 12px;
+                                background: #23262c;
+                                border-width: 1px;
+                                border-color: #30343b;
+                                clip: true;
+                                VerticalLayout {
+                                    OptionRow { label: "翻转打开"; selected: root.animation-index == 0; picked => { root.animation-picked(0); } }
+                                    RowDivider {}
+                                    OptionRow { label: "弹入打开"; selected: root.animation-index == 1; picked => { root.animation-picked(1); } }
+                                    RowDivider {}
+                                    OptionRow { label: "无动画"; selected: root.animation-index == 2; picked => { root.animation-picked(2); } }
+                                }
+                            }
+                        }
+
+                        // ===== 语言页 =====
+                        if root.page == 1: VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Text { text: "语言"; color: #ffffff; font-size: 24px; font-weight: 700; }
+                            Text {
+                                text: "系统界面语言，改动即时保存。";
+                                color: #9aa4ae;
+                                font-size: 13px;
+                            }
+                            Rectangle { height: 6px; }
+                            GroupTitle { text: "界面语言"; }
+                            Rectangle {
+                                border-radius: 12px;
+                                background: #23262c;
+                                border-width: 1px;
+                                border-color: #30343b;
+                                clip: true;
+                                VerticalLayout {
+                                    OptionRow { label: "简体中文"; selected: root.language-index == 0; picked => { root.language-picked(0); } }
+                                    RowDivider {}
+                                    OptionRow { label: "English"; selected: root.language-index == 1; picked => { root.language-picked(1); } }
+                                }
+                            }
+                        }
+
+                        // ===== 隐私页 =====
+                        if root.page == 2: VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Text { text: "隐私"; color: #ffffff; font-size: 24px; font-weight: 700; }
+                            Text {
+                                text: "数据发送类选项默认全部关闭，开启后也只发送说明里写明的内容。";
+                                color: #9aa4ae;
+                                font-size: 13px;
+                            }
+                            Rectangle { height: 6px; }
+                            GroupTitle { text: "数据发送"; }
+                            Rectangle {
+                                border-radius: 12px;
+                                background: #23262c;
+                                border-width: 1px;
+                                border-color: #30343b;
+                                clip: true;
+                                VerticalLayout {
+                                    ToggleRow { label: "匿名使用统计"; hint: "默认关。开启后仅发送匿名统计，不含个人文件。"; on: root.telemetry; toggled => { root.toggle-telemetry(); } }
+                                    RowDivider {}
+                                    ToggleRow { label: "崩溃报告上传"; hint: "默认关。开启后崩溃时上传报告帮助改进。"; on: root.crash-reports; toggled => { root.toggle-crash(); } }
+                                }
+                            }
+                        }
+
+                        // ===== 关于页 =====
+                        if root.page == 3: VerticalLayout {
+                            spacing: 10px;
+                            alignment: start;
+                            Text { text: "关于"; color: #ffffff; font-size: 24px; font-weight: 700; }
+                            Text {
+                                text: "更新方式与本机配置文件位置。";
+                                color: #9aa4ae;
+                                font-size: 13px;
+                            }
+                            Rectangle { height: 6px; }
+                            GroupTitle { text: "更新"; }
+                            Rectangle {
+                                border-radius: 12px;
+                                background: #23262c;
+                                border-width: 1px;
+                                border-color: #30343b;
+                                clip: true;
+                                VerticalLayout {
+                                    padding: 14px;
+                                    Text {
+                                        text: "日常小更新走 apt，整版大升级走 DolphinOS 升级通道（alpha/beta/stable）；在本系统里请用系统更新工具检查，此页仅记录设置。";
+                                        color: #c8d2dc;
+                                        font-size: 13px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                            Rectangle { height: 4px; }
+                            GroupTitle { text: "配置文件"; }
+                            Rectangle {
+                                border-radius: 12px;
+                                background: #23262c;
+                                border-width: 1px;
+                                border-color: #30343b;
+                                clip: true;
+                                VerticalLayout {
+                                    padding: 14px;
+                                    Text {
+                                        text: "设置文件位置";
+                                        color: #ffffff;
+                                        font-size: 14px;
+                                    }
+                                    Text {
+                                        text: root.config-path;
+                                        color: #9aa4ae;
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 保存状态条（有状态文本时才出现）。
+                if root.status-text != "": Rectangle {
+                    height: 32px;
+                    background: #1f2227;
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        Text {
+                            text: root.status-text;
+                            color: #7dd3a8;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {}
+                    }
+                }
             }
         }
     }

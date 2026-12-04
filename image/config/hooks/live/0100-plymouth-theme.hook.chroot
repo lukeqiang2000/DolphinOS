@@ -1,5 +1,5 @@
 #!/bin/sh
-# DolphinOS 开机动画收尾 hook（chroot 阶段执行，排在 0090 之后）：
+# DolphinOS 开机画面收尾 hook（chroot 阶段执行，排在 0090 之后）：
 #
 # 机制（Alpha 10 实读 plymouth 26.134.222 的 initramfs hook 后更正）：
 # /usr/share/initramfs-tools/hooks/plymouth 用 plymouth-set-default-theme
@@ -11,7 +11,7 @@
 #   2. two-step.so 必须在 rootfs 里（由 plymouth-themes 包提供，
 #      已列入包列表；这里在位校验，缺了明确警告）；
 #   3. update-initramfs -u —— 在主题文件已随 includes 落地后重建
-#      initramfs，把 dolphin 主题（two-step 插件 + 12 帧图）打进去。
+#      initramfs，把 dolphin 主题（two-step 插件 + 单张静态标志图）打进去。
 # chroot 阶段顺序上 initramfs 在内核安装时已生成过一版，hooks 在其后
 # 运行，本 hook 的重建是最终版，binary 阶段拷走的就是这一版。
 # （旧注释里「看 default.plymouth alternatives」的说法是 24.x 时代的
@@ -22,7 +22,7 @@ set -e
 THEME_FILE=/usr/share/plymouth/themes/dolphin/dolphin.plymouth
 
 if [ ! -f "${THEME_FILE}" ]; then
-    echo "警告: dolphin plymouth 主题不在位，跳过开机动画设置" >&2
+    echo "警告: dolphin plymouth 主题不在位，跳过开机画面设置" >&2
     exit 0
 fi
 

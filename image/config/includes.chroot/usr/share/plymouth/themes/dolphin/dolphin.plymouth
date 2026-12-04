@@ -1,17 +1,16 @@
 [Plymouth Theme]
 Name=Dolphin
-Description=DolphinOS boot animation: official dolphin logo, no progress bar
+Description=DolphinOS boot screen: official dolphin logo centered on pure black, no animation, no progress bar
 ModuleName=two-step
 
-# DolphinOS 开机动画（Alpha 10 起改用 two-step 插件实现）
+# DolphinOS 开机画面（two-step 插件实现）
 #
-# 规格（用户定案）：海豚动画、无加载条、简洁感参考 Pixel 首次开机
-# 动画。画面与原 script 主题版一致：深蓝渐变背景（与 GRUB 菜单背景
-# 同色系）+ 居中海豚 12 帧循环，帧图与 GRUB 标志同一套海豚图
-# （image/boot-assets 生成），不显示任何进度条（各模式
-# UseProgressBar=false，boot-up 本就不画进度条）。
-# 12 帧同时以 animation-XXXX 与 throbber-XXXX 两组名字提供：
-# two-step 在不同阶段分别取这两组帧，任一组被取用都是同一段海豚动画。
+# 规格（用户 2026-12-03 定案）：去掉开机动画与蓝色渐变——纯黑底、
+# 只留屏幕正中一个官方海豚标志，无加载条。实现：背景起止色都设为
+# 纯黑（下方 BackgroundStartColor/BackgroundEndColor=0x000000），
+# 帧只给一张静态图（animation-0001.png / throbber-0001.png 同一张：
+# 透明底、官方标志居中，标志本体零改动），two-step 只取到 1 帧即
+# 静态显示。各模式 UseProgressBar=false，boot-up 本就不画进度条。
 # bullet/capslock/entry/keyboard/keymap-render/lock 是口令对话框的
 # 通用素材（取自 plymouth 原装 spinner 主题），仅在系统要求输入
 # 口令时才会用到。
@@ -21,7 +20,7 @@ ModuleName=two-step
 # 阶段必崩（script_lib_sprite_refresh → ply_console_viewer_hide 空
 # 指针），二分实测：原装 script 主题、只有背景调用的极简 script、
 # 延迟建精灵的海豚主题全部同点崩溃，与主题内容无关；details 与
-# two-step 插件均正常。故海豚动画迁到 two-step 实现，效果不变。
+# two-step 插件均正常。故开机画面走 two-step 实现。
 
 [two-step]
 Font=DejaVu Sans 12
@@ -37,12 +36,9 @@ WatermarkHorizontalAlignment=.5
 WatermarkVerticalAlignment=.96
 Transition=none
 TransitionDuration=0.0
-# 渐变终点色与桌面/向导/登录屏背景同为 #0f172a：开机动画淡出后正好
-# 落在会话的底色上，动画→向导（Live）/登录屏（装盘）衔接不闪断；
-# 起点色用官方标志的蓝 #1a5edb。向导与登录屏顶部都带同款官方海豚图，
-# 视觉上是同一段流程。
-BackgroundStartColor=0x1a5edb
-BackgroundEndColor=0x0f172a
+# 纯黑底（2026-12-03 定案）：渐变起止色都设纯黑，画面只有居中标志。
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
 ProgressBarBackgroundColor=0x606060
 ProgressBarForegroundColor=0xffffff
 MessageBelowAnimation=true

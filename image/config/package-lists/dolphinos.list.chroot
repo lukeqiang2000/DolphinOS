@@ -26,13 +26,17 @@ cage
 xwayland
 
 # 桌面兜底与终端兜底
-# swaybg：登录后蓝底兜底（Shell 没起来时证明合成器活着）
+# swaybg：桌面壁纸（dolphin-wallpaper 轮换内置 SVG 壁纸，加载失败
+# 时退纯蓝底兜底，Shell 没起来时证明合成器活着）
+# librsvg2-common：gdk-pixbuf 的 SVG 加载器，swaybg 靠它栅格化
+# SVG 壁纸，缺了它 SVG 图加载失败、壁纸出不来
 # foot：Super+Shift+Enter 兜底终端（主终端已换自研 dolphin-terminal）
 # thunar 已移除：文件管理由自研 dolphin-files 接替
 # wlr-randr：Alpha 10 起 autostart 用它做输出收敛（只启用第一块
 # connected 输出，其余关闭），配合 rc.xml 的 autoEnableOutputs=no，
 # 防止 Shell 全屏窗口被 labwc 放到不可见的幻影输出上
 swaybg
+librsvg2-common
 foot
 wlr-randr
 

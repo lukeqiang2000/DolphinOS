@@ -4,9 +4,11 @@
 #    幻影输出，防止 Shell 全屏窗口被放到不可见的屏上；前台执行，
 #    收敛完成后再往下走。
 /usr/local/bin/dolphin-output-setup
-# 1) 蓝底兜底：即使 Shell 起不来，桌面也是 Dolphin 蓝而不是黑屏，
-#    一眼能区分「合成器活着、Shell 没起来」和「合成器死了」。
-swaybg -c '#0b5bcb' >/dev/null 2>&1 &
+# 1) 桌面壁纸：dolphin-wallpaper 随机轮换三张内置 SVG 壁纸
+#    （每 10 分钟换一张）；壁纸加载失败时它自行退回纯蓝底兜底，
+#    即使 Shell 起不来桌面也有底色，一眼能区分「合成器活着、
+#    Shell 没起来」和「合成器死了」。
+/usr/local/bin/dolphin-wallpaper >/dev/null 2>&1 &
 # 2) 自研桌面 Shell（窄顶栏 + 板块网格）；经启动器拉起，启动失败记日志并重试。
 /usr/local/bin/dolphin-shell-launcher &
 # 3) 心跳：autostart 跑完写就绪标记，tty 里可查。

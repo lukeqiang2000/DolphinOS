@@ -1,0 +1,53 @@
+#!/bin/sh
+# DolphinOS 桌面壁纸轮换（labwc autostart 后台调用，常驻会话全程）
+#
+# 壁纸：/usr/share/dolphinos/wallpapers/wallpaper-*.svg——用户照片
+# （PC muse_tools\ospng 的三张全景照）经 vtracer 矢量化生成的 SVG，
+# 2026-12-03 内置。swaybg 经 gdk-pixbuf 加载 SVG（librsvg 的 pixbuf
+# 加载器，包 librsvg2-common 已进镜像包列表），按 SVG 自带尺寸
+# 栅格化后 -m fill 铺满屏幕。
+#
+# 轮换口径：会话内每 10 分钟随机换一张，随机时避开当前这张；
+# 登录时先随机出一张（循环第一轮即出图）。
+#
+# 兜底：壁纸文件缺失、或 swaybg 起不来/秒退（例如 SVG 加载失败），
+# 退回纯色蓝底 #0b5bcb（与 2026-12-03 前 autostart 的 swaybg -c
+# 行为一致），保证桌面永远有底、Shell 没起来时也能一眼看出
+# 合成器还活着。
+
+WALLPAPER_DIR=/usr/share/dolphinos/wallpapers
+FALLBACK_COLOR='#0b5bcb'
+INTERVAL=600
+
+set -- "$WALLPAPER_DIR"/wallpaper-*.svg
+if [ ! -f "$1" ]; then
+    exec swaybg -c "$FALLBACK_COLOR"
+fi
+
+current=""
+bg_pid=""
+while :; do
+    # 随机挑一张：尽量不与当前重复（最多试 3 次，实在撞上就照用）。
+    next="$current"
+    tries=0
+    while [ "$next" = "$current" ] && [ "$tries" -lt 3 ]; do
+        n=$(( $(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % $# + 1 ))
+        eval "next=\${$n}"
+        tries=$((tries + 1))
+    done
+    current="$next"
+    # 先起新图再杀旧图，避免换图瞬间露出合成器默认底色。
+    swaybg -i "$current" -m fill >/dev/null 2>&1 &
+    new_pid=$!
+    # 秒退检测：1 秒后进程已不在，判定这张图加载失败，退纯色兜底。
+    sleep 1
+    if ! kill -0 "$new_pid" 2>/dev/null; then
+        exec swaybg -c "$FALLBACK_COLOR"
+    fi
+    if [ -n "$bg_pid" ]; then
+        kill "$bg_pid" 2>/dev/null
+        wait "$bg_pid" 2>/dev/null
+    fi
+    bg_pid=$new_pid
+    sleep "$INTERVAL"
+done

@@ -75,7 +75,6 @@ fn sync_from_ui(ui: &AppWindow, state: &mut WizardState) {
     state.network_name = ui.get_network_name().to_string();
     state.network_skipped = state.network_name.trim().is_empty();
     state.draft.account_name = ui.get_account_name().to_string();
-    state.password = ui.get_account_password().to_string();
     state.draft.import_source = ui.get_import_path().to_string();
     state.draft.telemetry = ui.get_telemetry();
     state.draft.crash_reports = ui.get_crash_reports();

@@ -2,7 +2,7 @@
 # DolphinOS 装盘收尾（Calamares 的 shellprocess@finalize 在目标系统
 # chroot 内调用）：接替旧自研引擎 dolphin-install 的目标侧清理职责。
 #
-# 做四件事：
+# 做六件事：
 #   1. greetd 配置换成装盘版：去掉 Live 的 [initial_session] 自动登录，
 #      只留密码登录（内容与旧引擎写入的那份逐字一致）；
 #   2. 写 /etc/default/grub：菜单隐藏、quiet splash（装盘后开机动画
@@ -11,10 +11,20 @@
 #   3. 清 Live 残留：/etc/live、/lib/live、Live 用户的主目录残留
 #      （账号本体由 removeuser 模块删，这里只清目录）；
 #   4. 卸 Live 专用包与 Calamares 本体（装好的系统里不留安装程序；
-#      initramfs 由随后的 initramfs 模块统一重建）。
+#      initramfs 由随后的 initramfs 模块统一重建）；
+#   5. 键盘布局归一（2026-12-03 登录 Bug 修复）：安装程序里选定的布局
+#      由 keyboard 模块写进 X11 配置文件，但控制台与 Wayland 会话
+#      （登录屏/桌面）都不读它——把布局归一写入 /etc/default/keyboard
+#      这份 Debian 权威文件，会话脚本再据此导出 XKB_DEFAULT_*，
+#      让装机、控制台、登录屏、桌面四处键位一致；
+#   6. 新账号校验（同上）：断言新建普通用户在 /etc/shadow 里有条目、
+#      密码哈希非空且未锁定，并清掉其 faillock 残留计数。
 #
 # 口径：逐项兜底、恒 exit 0。单项失败只记日志，不拖垮整次安装
 # （与旧引擎各步 || true 的做法一致）；真失败会在 QEMU 验收里现形。
+# 唯一例外是第 6 项：校验不过直接 exit 1、让安装明确报错——装出
+# 一个谁也登不进的系统比安装失败更糟，这正是 2026-12-03 登录 Bug
+# 的教训（此前设密码环节零校验、静默放行）。
 set -u
 log() { echo "[dolphin-finalize] $*"; }
 
@@ -62,5 +72,99 @@ log "Live 残留已清理"
 # 4. 卸包（purge 不需要网络；失败不拦安装）
 apt-get purge -y live-boot live-boot-doc live-boot-initramfs-tools live-config live-config-doc live-config-systemd live-tools calamares >/dev/null 2>&1 || \
     log "警告: 卸 Live 包/Calamares 时 apt 返回非零，已忽略"
+# 5. 键盘布局归一：以 keyboard 模块写出的 X11 配置为准（那是用户在
+# 安装程序里实际选定的布局），把 XKBMODEL/XKBLAYOUT/XKBVARIANT/
+# XKBOPTIONS 写入 /etc/default/keyboard（Debian 的权威布局文件：
+# console-setup 据它设控制台键位，会话脚本据它导出 XKB_DEFAULT_*
+# 给 wlroots）。X11 配置缺失时保留 /etc/default/keyboard 已有值，
+# 再缺就用 pc105/us 兜底。写不进去只记日志、不拦安装。
+XORG_KBD=/etc/X11/xorg.conf.d/00-keyboard.conf
+KBD_FILE=/etc/default/keyboard
+xorg_val() {
+    # $1 = XkbLayout 等选项名；文件不存在或无此行时输出空
+    [ -f "$XORG_KBD" ] || return 0
+    sed -n "s/.*Option \"$1\" \"\([^\"]*\)\".*/\1/p" "$XORG_KBD" | head -n 1
+}
+kbd_val() {
+    # $1 = XKBLAYOUT 等键名；从已有 /etc/default/keyboard 里读现值
+    [ -f "$KBD_FILE" ] || return 0
+    sed -n "s/^$1=//p" "$KBD_FILE" | head -n 1 | tr -d "\"'"
+}
+KB_MODEL=$(xorg_val XkbModel);    [ -n "$KB_MODEL" ]   || KB_MODEL=$(kbd_val XKBMODEL)
+KB_LAYOUT=$(xorg_val XkbLayout);  [ -n "$KB_LAYOUT" ]  || KB_LAYOUT=$(kbd_val XKBLAYOUT)
+KB_VARIANT=$(xorg_val XkbVariant); [ -n "$KB_VARIANT" ] || KB_VARIANT=$(kbd_val XKBVARIANT)
+KB_OPTIONS=$(xorg_val XkbOptions); [ -n "$KB_OPTIONS" ] || KB_OPTIONS=$(kbd_val XKBOPTIONS)
+[ -n "$KB_MODEL" ]  || KB_MODEL=pc105
+[ -n "$KB_LAYOUT" ] || KB_LAYOUT=us
+mkdir -p /etc/default
+if [ ! -f "$KBD_FILE" ]; then
+    printf '%s\n' '# KEYBOARD CONFIGURATION FILE' '' \
+        "# 由 dolphin-calamares-finalize 按安装程序选定的布局写入" \
+        > "$KBD_FILE"
+fi
+for kv in "XKBMODEL=$KB_MODEL" "XKBLAYOUT=$KB_LAYOUT" \
+          "XKBVARIANT=$KB_VARIANT" "XKBOPTIONS=$KB_OPTIONS"; do
+    k=${kv%%=*}; v=${kv#*=}
+    if grep -q "^$k=" "$KBD_FILE"; then
+        sed -i "s|^$k=.*|$k=\"$v\"|" "$KBD_FILE"
+    else
+        echo "$k=\"$v\"" >> "$KBD_FILE"
+    fi
+done
+# /etc/vconsole.conf 若已存在（非 Debian 工具链生成的情况），把
+# KEYMAP 同步成主布局，避免控制台与 /etc/default/keyboard 打架。
+if [ -f /etc/vconsole.conf ]; then
+    kb_main=${KB_LAYOUT%%,*}
+    if grep -q '^KEYMAP=' /etc/vconsole.conf; then
+        sed -i "s|^KEYMAP=.*|KEYMAP=$kb_main|" /etc/vconsole.conf
+    else
+        echo "KEYMAP=$kb_main" >> /etc/vconsole.conf
+    fi
+fi
+log "键盘布局已归一到 /etc/default/keyboard（model=$KB_MODEL layout=$KB_LAYOUT variant=$KB_VARIANT options=$KB_OPTIONS）"
+
+# 6. 新账号校验（硬断言，本脚本唯一的非零退出路径）：removeuser 已
+# 在序列里先行删掉 Live 用户，此刻 /etc/passwd 里剩下的普通用户
+# （1000<=UID<60000）就是安装时新建的账号。逐个断言其 shadow 条目
+# 存在、密码哈希非空、未被锁定（字段不以 ! 或 * 开头）；一个普通
+# 用户都没有同样算失败（root 未设密码，无人可登录）。校验不过
+# exit 1 让 Calamares 把安装标为失败并留下上面的错误行，绝不静默
+# 放行一个登不进的系统。
+verify_fail=0
+users_found=0
+while IFS=: read -r uname _ uid _rest; do
+    case "$uid" in ''|*[!0-9]*) continue ;; esac
+    if [ "$uid" -lt 1000 ] || [ "$uid" -ge 60000 ]; then
+        continue
+    fi
+    users_found=$((users_found + 1))
+    shadow_field=$(awk -F: -v u="$uname" '$1 == u { print $2 }' /etc/shadow)
+    case "$shadow_field" in
+        '')
+            log "错误: 用户 $uname 在 /etc/shadow 里没有条目或密码字段为空——装完将无法登录"
+            verify_fail=1
+            ;;
+        '!'*|'*'*)
+            log "错误: 用户 $uname 的 shadow 密码字段以 ! 或 * 开头（被锁定/未设密码）——装完将无法登录"
+            verify_fail=1
+            ;;
+        *)
+            log "用户 $uname 的 shadow 密码条目校验通过"
+            ;;
+    esac
+    # 装机阶段本不该有 faillock 失败记录，顺手清零（命令不在或失败都不拦）
+    if command -v faillock >/dev/null 2>&1; then
+        faillock --user "$uname" --reset >/dev/null 2>&1 || true
+    fi
+done < /etc/passwd
+if [ "$users_found" -eq 0 ]; then
+    log "错误: 目标系统里没有任何普通用户（UID>=1000）——装完将无人能登录"
+    verify_fail=1
+fi
+if [ "$verify_fail" -ne 0 ]; then
+    log "致命: 新账号校验未通过，安装按失败处理。常见原因：users 模块设密码失败、账号被锁定或密码未写入。"
+    exit 1
+fi
+
 log "收尾完成"
 exit 0

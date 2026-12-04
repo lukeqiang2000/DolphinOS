@@ -17,6 +17,21 @@
 # UTF-8 locale（与 dolphin-session 同理）。
 export LANG=C.UTF-8
 
+# 键盘布局（2026-12-03 登录 Bug 修复）：读 /etc/default/keyboard
+# （装机时由 finalize 按安装程序里选定的布局归一写入），导出 wlroots
+# 的 XKB_DEFAULT_* 给 cage/登录屏。否则登录屏恒用 wlroots 默认的
+# us 布局，装机时按其他布局输的密码在这里会打错字、永远登不进。
+# 文件不存在或字段为空就不导出，保持原默认行为。
+if [ -r /etc/default/keyboard ]; then
+    for _kb in MODEL LAYOUT VARIANT OPTIONS; do
+        _kb_val=$(sed -n "s/^XKB${_kb}=//p" /etc/default/keyboard | head -n 1 | tr -d "\"'")
+        if [ -n "$_kb_val" ]; then
+            export "XKB_DEFAULT_${_kb}=${_kb_val}"
+        fi
+    done
+    unset _kb _kb_val
+fi
+
 LOG_FILE=/tmp/dolphin-greeter-session.log
 
 log_msg() {

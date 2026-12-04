@@ -33,6 +33,20 @@ export WLR_NO_HARDWARE_CURSORS=1
 # VirtualBox 实测）。这里直接导出，覆盖整个图形会话。
 export LANG=C.UTF-8
 
+# 键盘布局（2026-12-03 登录 Bug 修复）：读 /etc/default/keyboard
+# （装机时由 finalize 按安装程序里选定的布局归一写入），导出 wlroots
+# 的 XKB_DEFAULT_* 给 labwc 桌面，与控制台、登录屏、安装程序保持
+# 同一套键位。文件不存在或字段为空就不导出，保持原默认行为。
+if [ -r /etc/default/keyboard ]; then
+    for _kb in MODEL LAYOUT VARIANT OPTIONS; do
+        _kb_val=$(sed -n "s/^XKB${_kb}=//p" /etc/default/keyboard | head -n 1 | tr -d "\"'")
+        if [ -n "$_kb_val" ]; then
+            export "XKB_DEFAULT_${_kb}=${_kb_val}"
+        fi
+    done
+    unset _kb _kb_val
+fi
+
 log_msg() {
     # 日志写不进去（例如 /tmp 不可写）也不能挡住会话启动
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "$LOG_FILE" 2>/dev/null || true

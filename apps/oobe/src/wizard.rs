@@ -1,8 +1,13 @@
 //! 首次设置向导状态机（纯逻辑，不依赖 Slint）。
 //!
-//! 8 步：语言 → 网络 → 账号 → 生物识别 → 主题 → 隐私 → 数据导入 → 完成。
+//! 8 步：语言 → 网络 → 显示名 → 生物识别 → 主题 → 隐私 → 数据导入 → 完成。
 //! 草稿直接持一份 dolphin-config 的 `Settings`，`finish()` 时补
 //! `oobe_done = true` 并落盘到共享配置路径，Shell/设置应用随后读到同一份。
+//!
+//! 注意「显示名」步只收本机显示名（进 Settings.account_name）：登录
+//! 账号与密码是安装程序（Calamares）在装机时创建的，向导既不建
+//! 账号、也不设/改登录密码。此前这一步带一个填了就丢弃的密码框，
+//! 会让用户误以为密码在此设置——2026-12-03 登录 Bug 后已整框移除。
 
 use dolphin_config::{save_settings_to, settings_path, Settings};
 use std::path::Path;
@@ -46,7 +51,7 @@ impl Step {
         match self {
             Step::Language => "语言",
             Step::Network => "网络",
-            Step::Account => "账号",
+            Step::Account => "显示名",
             Step::Biometric => "指纹 / 人脸",
             Step::ThemeStep => "主题",
             Step::Privacy => "隐私",
@@ -80,8 +85,6 @@ pub struct WizardState {
     pub network_name: String,
     pub network_skipped: bool,
     pub biometric_choice: BiometricChoice,
-    /// 账号密码：只在内存里做长度校验，校验后即丢弃，**不落盘**。
-    pub password: String,
 }
 
 impl Default for WizardState {
@@ -92,7 +95,6 @@ impl Default for WizardState {
             network_name: String::new(),
             network_skipped: false,
             biometric_choice: BiometricChoice::default(),
-            password: String::new(),
         }
     }
 }
@@ -105,11 +107,9 @@ impl WizardState {
     /// 当前步是否允许前进。校验不过时界面用 validation_message() 显示原因。
     pub fn can_next(&self) -> bool {
         match self.step {
-            // 账号步：显示名必填；密码可空（稍后设置），填了则至少 4 位。
-            Step::Account => {
-                !self.draft.account_name.trim().is_empty()
-                    && (self.password.is_empty() || self.password.chars().count() >= 4)
-            }
+            // 显示名步：只有显示名必填。这里不收密码——登录密码由
+            // 安装程序在装机时设置，向导改不了、也不假装能改。
+            Step::Account => !self.draft.account_name.trim().is_empty(),
             Step::Done => false,
             // Import 步用 finish() 收尾，不走 next()。
             Step::Import => false,
@@ -124,9 +124,9 @@ impl WizardState {
         match self.step {
             Step::Account => {
                 if self.draft.account_name.trim().is_empty() {
-                    Some("请先填写账号名")
+                    Some("请先填写显示名")
                 } else {
-                    Some("密码至少 4 位，或清空密码稍后再设置")
+                    None
                 }
             }
             _ => None,
@@ -162,8 +162,6 @@ impl WizardState {
         out.oobe_done = true;
         save_settings_to(path, &out)?;
         self.draft = out;
-        // 密码只做内存校验，收尾时立即丢弃，任何路径都不落盘。
-        self.password.clear();
         self.step = Step::Done;
         Ok(())
     }
@@ -213,21 +211,15 @@ mod tests {
     fn account_validation_blocks_and_allows() {
         let mut w = WizardState::new();
         w.step = Step::Account;
-        // 账号名为空：拦截
+        // 显示名为空：拦截
         assert!(!w.can_next());
         assert!(!w.next());
         assert_eq!(w.step, Step::Account);
         assert!(w.validation_message().is_some());
-        // 账号名有了、密码为空：放行
+        // 显示名有了：放行（本步不收密码，无密码相关校验）
         w.draft.account_name = "luke".into();
         assert!(w.can_next());
-        // 密码太短：拦截
-        w.password = "abc".into();
-        assert!(!w.can_next());
-        assert!(!w.next());
-        // 密码够长：放行
-        w.password = "abcd".into();
-        assert!(w.can_next());
+        assert!(w.validation_message().is_none());
         assert!(w.next());
         assert_eq!(w.step, Step::Biometric);
     }
@@ -242,12 +234,10 @@ mod tests {
         w.draft.telemetry = true;
         w.draft.crash_reports = false;
         w.draft.import_source = "/mnt/usb/backup".into();
-        w.password = "secret-password".into();
         w.biometric_choice = BiometricChoice::Fingerprint;
         w.finish_to(&path).expect("finish 落盘失败");
 
         assert_eq!(w.step, Step::Done);
-        assert!(w.password.is_empty(), "finish 后密码必须已丢弃");
 
         let saved = load_settings_from(&path);
         assert!(saved.oobe_done, "oobe_done 必须落盘为 true");
@@ -257,10 +247,6 @@ mod tests {
         assert!(saved.telemetry);
         assert!(!saved.crash_reports);
         assert_eq!(saved.import_source, "/mnt/usb/backup");
-
-        // 密码绝不出现在落盘文件里
-        let raw = std::fs::read_to_string(&path).unwrap();
-        assert!(!raw.contains("secret-password"), "密码不得落盘");
 
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }

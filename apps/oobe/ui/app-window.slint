@@ -15,7 +15,6 @@ export component AppWindow inherits Window {
     in-out property <string> hint-text: "";
     in-out property <string> network-name: "";
     in-out property <string> account-name: "";
-    in-out property <string> account-password: "";
     in-out property <string> import-path: "";
     in-out property <bool> telemetry: false;
     in-out property <bool> crash-reports: false;
@@ -112,19 +111,18 @@ export component AppWindow inherits Window {
                 Rectangle {}
             }
 
-            // 3 账号
+            // 3 显示名（只收显示名：登录账号与密码由安装程序在装机
+            // 时创建，本向导不建账号、不设密码——旧版这里带一个填了
+            // 就丢弃的密码框，会误导用户以为密码在此设置，2026-12-03
+            // 登录 Bug 后移除，文案讲清账号从哪来、密码去哪改）
             if root.step-index == 2: VerticalLayout {
                 padding: 28px;
                 spacing: 12px;
-                Text { text: "创建本机账号"; color: #f8fafc; font-size: 18px; }
+                Text { text: "本机显示名"; color: #f8fafc; font-size: 18px; }
+                Text { text: "登录账号和密码已在安装系统时创建，这里填的只是系统里显示的名字，不会新建账号、也不会修改登录密码。登录密码可在登录后到「设置」里修改。"; color: #94a3b8; font-size: 12px; wrap: word-wrap; }
                 LineEdit {
                     text <=> root.account-name;
-                    placeholder-text: "账号名（必填）";
-                }
-                LineEdit {
-                    text <=> root.account-password;
-                    placeholder-text: "密码（可空稍后设置；填了至少 4 位，不保存到磁盘）";
-                    input-type: InputType.password;
+                    placeholder-text: "显示名（必填）";
                 }
                 Rectangle {}
             }

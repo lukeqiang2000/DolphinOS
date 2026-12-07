@@ -30,11 +30,16 @@ images:
     productIcon: "logo.png"
     productWelcome: "welcome.png"
 
-slideshow:
-    - "slide1.png"
-    - "slide2.png"
-    - "slide3.png"
-slideshowAPI: 1
+# 安装过程幻灯片走 QML（show.qml，API 2）：按窗口可用区等比缩放、
+# 完整显示不裁切（图片列表 API 1 按原图 1200x675 呈现，小屏溢出，
+# Alpha 12 实报）。轮播内容只有 slide1/slide2；slide3「安装前请注意」
+# 是安装前的警告、混在安装进行阶段轮播属放错阶段，已摘除（文件
+# 保留未引用，见 show.qml 文件头）。该警告的落点已按站长
+# 2026-12-06 的决定定在分区步骤：由分区模块自带的「Erase disk」
+# 擦除警告在分区页内呈现，详见 modules/partition.conf 文件头与
+# alpha12-wallpaper-bug/WARNING-PLACEMENT.md。
+slideshow: "show.qml"
+slideshowAPI: 2
 
 style:
     SidebarBackground: "#131f38"

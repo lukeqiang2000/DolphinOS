@@ -1,0 +1,1 @@
+Add-Content -Path "C:\Users\luke\Desktop\files\muse_tools\SSH_LOG.txt" -Value ("[" + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + "] SFTP upload from VM: live-image-amd64.hybrid.iso (2183297024 bytes, DolphinOS ISO, GitHub Actions run 43973507730, commit 0f2f9ac) -> C:\Users\luke\Desktop\files\dolphinos\live-image-amd64.hybrid.iso") -Encoding UTF8

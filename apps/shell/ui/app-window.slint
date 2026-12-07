@@ -222,7 +222,13 @@ export component AppWindow inherits Window {
     title: "DolphinOS Shell";
     preferred-width: 1280px;
     preferred-height: 800px;
-    background: root.c-bg;
+    // 窗口本身透明（Alpha 12 壁纸 Bug 修复）：桌面背景是合成器背景层
+    // 的 swaybg 壁纸（dolphin-wallpaper 轮换三张内置图），Shell 只是其上
+    // 的一个全屏窗口。旧版这里填不透明的 root.c-bg，Shell 一映射就把
+    // 壁纸整幅盖死、会话里再也看不到壁纸（开机只在 Shell 起来前的
+    // 空档闪现一下）。顶栏、卡片、面板都自带不透明背景，不受影响；
+    // 桌面空白区透出壁纸。c-bg 属性保留（主题数据层仍下发，先不用）。
+    background: transparent;
 
     // 背景氛围光（向网站默认背景的双色径向渐变看齐的近似：两团低透光晕，
     // 仅 Dolphin 主题显示；Slint 无径向渐变，用大圆低透明度近似）
@@ -263,11 +269,17 @@ export component AppWindow inherits Window {
                     background: transparent;
                     Image {
                         source: @image-url("dolphin.png");
-                        width: 38px;
-                        height: 25px;
+                        // dolphin.png 原生 512x341（宽高比 1.501）。旧几何
+                        // 38x25 放在 y=6：底边到 31px、超出 28px 顶栏 3px，
+                        // 下方内容区一绘制就把图标底部（含水花）盖掉，看着
+                        // 像被压扁（Alpha 12 实报）。改 36x24（比 1.500，
+                        // contain 下与原图误差 <0.1px）、y=2 垂直居中，
+                        // 底边 26px 不出栏。
+                        width: 36px;
+                        height: 24px;
                         image-fit: contain;
                         x: 2px;
-                        y: 6px;
+                        y: 2px;
                     }
                     Text {
                         text: "应用";

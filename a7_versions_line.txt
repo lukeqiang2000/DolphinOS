@@ -1,0 +1,1 @@
+Alpha 7 = run 44064380731 / 183e97b / 2026-11-17 / 全部自研应用进镜像、登录屏换 dolphin-greeter / D盘存档 D:\dolphinos\iso\DolphinOS-Alpha-7-amd64.iso / 1853083648 bytes / SHA256 e8ca3d08b280f4467012526e1e671cb2f9af7029b651c4929b4416416114c135
